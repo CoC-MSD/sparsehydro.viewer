@@ -19,6 +19,9 @@ All notable changes are documented here. The format follows
   process at once), and a native crash writes every thread's Python stack to `REPORT.crash.txt`. The Windows
   build's CI step prints the exit code and these files, and repeats a failed self-test with Qt's plugin
   debugging on.
+- Events: "Scale smoothing to longest storm" (on by default) and "Storm / window ratio" widen the smoothed
+  curve's maximum window with the longest global event, smoothing long recessions further. Only the displayed
+  curve changes; detected events and fits do not.
 - The working model is an entry on every view, named "Working model: <name>" and redrawn with every slider
   move on the page in view (other pages catch up when shown): a dashed, legend-toggleable hydrograph on
   Explore, Compare, Events and Assess; a star on the Pareto plots of Explore, Compare and Calibrate; a line

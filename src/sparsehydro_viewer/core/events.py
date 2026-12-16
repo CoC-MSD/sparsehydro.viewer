@@ -33,6 +33,9 @@ SEASONS = {12: "Winter", 1: "Winter", 2: "Winter", 3: "Spring", 4: "Spring", 5: 
            6: "Summer", 7: "Summer", 8: "Summer", 9: "Fall", 10: "Fall", 11: "Fall"}
 SEASON_ORDER = ("Winter", "Spring", "Summer", "Fall")
 MODES = {"per_event": "per event", "pooled": "pooled"}
+SAVGOL_WIN_MAX = 24  # sparsehydro's default maximum smoothing window [samples]; the floor of the dynamic one
+WIN_MAX_STORM_LENGTH_RATIO = 4.5  # longest storm / maximum window, from Hydrology-Viewer
+WIN_MAX_CEILING = 601  # absolute cap [samples]
 
 
 def event_options() -> tuple[OptionSpec, ...]:
@@ -55,7 +58,31 @@ def event_options() -> tuple[OptionSpec, ...]:
                    doc="SciPy method for each fit (differential evolution is slower and global)."),
         OptionSpec("warm_start", "bool", True, label="Warm start",
                    doc="Start each event's fit from the previous event's parameters (per-event fits)."),
+        OptionSpec("dynamic_smoothing", "bool", True, label="Scale smoothing to longest storm",
+                   doc="Widen the overview smoother's maximum window with the longest global event, so long "
+                       "recessions are smoothed deeper. Display only: detection and fits are unchanged."),
+        OptionSpec("smoothing_storm_ratio", "float", WIN_MAX_STORM_LENGTH_RATIO, label="Storm / window ratio",
+                   minimum=1.0, maximum=24.0,
+                   doc="Maximum smoothing window = longest global event / this ratio."),
     )
+
+
+def dynamic_win_max(global_events: list[Any], dt_hours: float, ratio: float = WIN_MAX_STORM_LENGTH_RATIO,
+                    default: int = SAVGOL_WIN_MAX, ceiling: int = WIN_MAX_CEILING) -> int:
+    """Maximum smoothing window [samples] scaled to the longest global event.
+
+    ``longest span / ratio`` converted to samples, never below *default* (the floor) nor above *ceiling*.
+    Ported from Hydrology-Viewer's ``pipeline._dynamic_win_max``. That version measures the span of its own
+    flow-merged event zones; this one uses sparsehydro's global events, which are typically shorter, so the
+    result is a conservative (smaller) window.
+    """
+    if not global_events or dt_hours <= 0 or ratio <= 0:
+        return int(default)
+    longest = max((pd.Timestamp(g.end_datetime) - pd.Timestamp(g.start_datetime)).total_seconds() / 3600.0
+                  for g in global_events)
+    if longest <= 0:
+        return int(default)
+    return int(min(max(round(longest / ratio / dt_hours), default), ceiling))
 
 
 @dataclass
@@ -245,6 +272,7 @@ class EventAnalysis:
     uh_key: str
     options: dict[str, Any]
     fits: list[ConfigFit] = field(default_factory=list)
+    savgol_win_max: int = SAVGOL_WIN_MAX
 
     def model_factory(self) -> Callable[[], Any]:
         return lambda: build_uh(self.uh_key)
@@ -379,6 +407,16 @@ def run_event_analysis(data: pd.DataFrame, options: dict[str, Any], overrides: E
     report(0, 0, "detecting events")
     global_events, sub_events, savgol = detect_event_hierarchy(
         df[["datetime", "rain", "stormflow"]], global_event_gap_days=opts["global_event_gap_days"])
+    win_max = SAVGOL_WIN_MAX
+    if opts["dynamic_smoothing"]:
+        # One bounded follow-up pass: the events above (and so every fit) stay as detected with the default
+        # window; only the displayed curve is re-smoothed. Feeding the wider window back into detection would
+        # lengthen the events, which asks for a still wider window (an unstable loop).
+        win_max = dynamic_win_max(global_events, dt_hours(df), opts["smoothing_storm_ratio"])
+        if win_max != SAVGOL_WIN_MAX:
+            savgol = detect_event_hierarchy(
+                df[["datetime", "rain", "stormflow"]], global_event_gap_days=opts["global_event_gap_days"],
+                savgol_kwargs={"win_max": win_max})[2]
     global_events, sub_events = apply_overrides(global_events, sub_events, overrides)
     if should_stop():
         raise InterruptedError("cancelled")
@@ -421,7 +459,7 @@ def run_event_analysis(data: pd.DataFrame, options: dict[str, Any], overrides: E
     report(total, total, "done")
     primary = next((f for f in fits if f.per_event is not None), None)
     return EventAnalysis(df, global_events, sub_events, savgol, primary.per_event if primary else None,
-                         dt_hours(df), primary.config.uh if primary else "", opts, fits)
+                         dt_hours(df), primary.config.uh if primary else "", opts, fits, win_max)
 
 
 def apply_overrides(global_events: list[Any], sub_events: list[Any],
@@ -434,4 +472,4 @@ def apply_overrides(global_events: list[Any], sub_events: list[Any],
 
 
 __all__ = ["MODES", "SEASON_ORDER", "ConfigFit", "EventAnalysis", "EventConfig", "EventOverrides", "apply_overrides",
-           "event_options", "run_event_analysis"]
+           "dynamic_win_max", "event_options", "run_event_analysis"]
