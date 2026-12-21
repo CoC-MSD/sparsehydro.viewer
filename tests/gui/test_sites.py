@@ -7,6 +7,7 @@ from PySide6.QtCore import QPointF, Qt
 from PySide6.QtNetwork import QNetworkAccessManager
 from PySide6.QtWidgets import QInputDialog, QMessageBox
 
+from helpers import close_main_window
 from sparsehydro_viewer.core.data import DatasetSpec
 from sparsehydro_viewer.core.geometry import parse_point, parse_polygon, to_mercator
 from sparsehydro_viewer.core.store import ProjectStore
@@ -165,10 +166,7 @@ def window(qtbot, tmp_path, monkeypatch):
     win = MainWindow()
     win.show()
     yield win
-    win.ctx.session.set_dirty(False)
-    win.ctx.calibration.shutdown()
-    win.close()
-    win.deleteLater()
+    close_main_window(win)
 
 
 def _tree_iris(page) -> list[str]:

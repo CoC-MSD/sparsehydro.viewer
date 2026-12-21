@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from helpers import spec_for
+from helpers import close_main_window, spec_for
 from sparsehydro_viewer.core.objectives import ObjectiveSpec
 from sparsehydro_viewer.core.runs import RunRecord, new_id
 from sparsehydro_viewer.core.solvers import SolverSpec
@@ -20,9 +20,7 @@ def window(qtbot):
     win = MainWindow()
     win.show()
     yield win
-    win.ctx.session.set_dirty(False)
-    win.ctx.calibration.shutdown()
-    win.close()
+    close_main_window(win)
 
 
 def _run(label: str, n_reports: int, seed: int) -> RunRecord:

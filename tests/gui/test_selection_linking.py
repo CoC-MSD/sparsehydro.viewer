@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from PySide6.QtCore import QRectF
 
-from helpers import spec_for
+from helpers import close_main_window, spec_for
 from sparsehydro_viewer.core.data import DatasetSpec, Period
 from sparsehydro_viewer.core.objectives import ObjectiveSpec
 from sparsehydro_viewer.core.runs import RunRecord
@@ -22,10 +22,7 @@ def window(qtbot):
     win = MainWindow()
     win.show()
     yield win
-    win.ctx.jobs.wait(20000)
-    win.ctx.session.set_dirty(False)
-    win.ctx.calibration.shutdown()
-    win.close()
+    close_main_window(win)
 
 
 def _run(run_id: str, label: str, n: int, seed: int) -> RunRecord:

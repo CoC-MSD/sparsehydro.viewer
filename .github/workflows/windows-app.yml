@@ -1,0 +1,118 @@
+name: windows app
+
+# Freezes the application with PyInstaller, runs the frozen build's self-test, and makes the Windows installer
+# and a portable zip. The release workflow calls it; it also runs on pull requests that change the packaging,
+# and can be run by hand from the Actions tab to try a build.
+
+on:
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - packaging/**
+      - pyproject.toml
+      - .github/workflows/windows-app.yml
+  workflow_dispatch:
+    inputs:
+      sparsehydro:
+        description: 'sparsehydro to build with: "pypi", or a branch, tag or commit of CoC-MSD/SparseHydro'
+        type: string
+        default: dev
+  workflow_call:
+    inputs:
+      sparsehydro:
+        description: 'sparsehydro to build with: "pypi", or a branch, tag or commit of CoC-MSD/SparseHydro'
+        type: string
+        default: pypi
+
+permissions:
+  contents: read
+
+env:
+  SPARSEHYDRO: ${{ inputs.sparsehydro || 'dev' }}
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  build:
+    name: Freeze, self-test and installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # hatch-vcs derives the version from tags
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: sparsehydro from CoC-MSD/SparseHydro@${{ env.SPARSEHYDRO }}
+        if: env.SPARSEHYDRO != 'pypi'
+        shell: bash
+        run: pip install "sparsehydro @ git+https://github.com/CoC-MSD/SparseHydro@${SPARSEHYDRO}"
+      - name: Install the viewer
+        # Not editable: the build freezes the package as pip installs it. torch comes in as a sparsehydro
+        # dependency and is left out of the build by the spec.
+        run: pip install ".[freeze,gis,pymoo]"
+      - name: Version
+        id: version
+        shell: bash
+        run: echo "version=$(python -c 'import sparsehydro_viewer; print(sparsehydro_viewer.__version__)')" >> "$GITHUB_OUTPUT"
+      - name: Application icon
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python packaging/make_icon.py
+      - name: Freeze
+        run: pyinstaller packaging/sparsehydro-viewer.spec --noconfirm
+      - name: Self-test the frozen build
+        # Windowed executable: no console, so the report goes to a file. Checks every unit hydrograph, composed
+        # models and traces, calibration in spawned worker processes, the project file and the main window.
+        env:
+          QT_QPA_PLATFORM: offscreen
+        shell: pwsh
+        run: |
+          $exe = 'dist\sparsehydro-viewer\sparsehydro-viewer.exe'
+          $p = Start-Process $exe -ArgumentList '--self-test','selftest.txt' -Wait -PassThru
+          "exit code: $($p.ExitCode)"
+          $ok = $p.ExitCode -eq 0
+          if (Test-Path selftest.txt) { Get-Content selftest.txt }
+          else { "::error::the frozen build wrote no self-test report"; $ok = $false }
+          if (Test-Path selftest.txt.crash.txt) {
+            $ok = $false
+            if ((Get-Item selftest.txt.crash.txt).Length -gt 0) {
+              "::error::the frozen build crashed; Python stacks at the fault:"
+              Get-Content selftest.txt.crash.txt
+            } else {
+              "::error::the frozen build stopped without a Python fault (a Qt fatal error ends it this way; see the Qt messages)"
+            }
+          }
+          if (-not $ok) {
+            "--- once more with QT_DEBUG_PLUGINS=1, for how Qt loads its plugins ---"
+            $env:QT_DEBUG_PLUGINS = '1'
+            $q = Start-Process $exe -ArgumentList '--self-test','selftest-qt-debug.txt' -Wait -PassThru
+            "exit code: $($q.ExitCode)"
+            if (Test-Path selftest-qt-debug.txt) { Get-Content selftest-qt-debug.txt | Select-Object -Last 150 }
+            exit 1
+          }
+      - name: Installer
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          choco install innosetup --no-progress -y
+          iscc "/DAppVersion=$env:VERSION" packaging\installer.iss
+      - name: Portable zip
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: Compress-Archive -Path dist\sparsehydro-viewer -DestinationPath "packaging\Output\sparsehydro-viewer-$env:VERSION-windows-x64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-app
+          path: packaging/Output/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-app-self-test
+          path: selftest*.txt*
+          if-no-files-found: ignore

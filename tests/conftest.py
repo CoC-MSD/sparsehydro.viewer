@@ -32,9 +32,14 @@ def sample_frame() -> pd.DataFrame:
 
 @pytest.fixture(autouse=True)
 def _delete_closed_windows():
-    """Delete the main windows a test closed. Closed windows otherwise stay alive (with their timers and
-    widgets) for the whole session, and every later test gets slower."""
+    """Delete the main windows a test closed, then collect their reference cycles on this (GUI) thread.
+
+    Closed windows otherwise stay alive (with their timers and widgets) for the whole session, and every later
+    test gets slower; cycles left for the garbage collector must not be freed on a background thread.
+    """
     yield
+    import gc
+
     from PySide6.QtCore import QCoreApplication, QEvent
     from PySide6.QtWidgets import QApplication, QMainWindow
 
@@ -46,6 +51,7 @@ def _delete_closed_windows():
         w.deleteLater()
     if closed:
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        gc.collect()
 
 
 @pytest.fixture
