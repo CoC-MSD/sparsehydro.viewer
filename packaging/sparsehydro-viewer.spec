@@ -1,7 +1,7 @@
 # PyInstaller spec: one-folder build (keeps Qt/PySide6 as replaceable shared libraries, as the LGPL expects).
 # Build:  pyinstaller packaging/sparsehydro-viewer.spec --noconfirm
 # -*- mode: python ; coding: utf-8 -*-
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
 hidden = collect_submodules("sparsehydro_viewer") + collect_submodules("sparsehydro") + [
     "pymoo.algorithms.moo.nsga2",
@@ -10,6 +10,22 @@ hidden = collect_submodules("sparsehydro_viewer") + collect_submodules("sparsehy
 ] + collect_submodules("pyogrio")
 # GIS import (gis extra): GDAL's and PROJ's data files travel with their wheels.
 gis_data = collect_data_files("pyogrio") + collect_data_files("pyproj")
+
+
+def installed_metadata(*names):
+    """Package metadata that libraries read at import time and PyInstaller does not spot on its own."""
+    out = []
+    for name in names:
+        try:
+            out += copy_metadata(name)
+        except Exception:  # not installed: whatever needs it reports itself unavailable
+            pass
+    return out
+
+
+# moocore (pymoo's hypervolume) reads its own version at import through an alias PyInstaller misses; without
+# the metadata the import fails, sparsehydro takes that for "pymoo not installed" and the pymoo solver is lost.
+metadata = installed_metadata("moocore")
 
 # torch is a declared dependency of sparsehydro but unused by the viewer; platypus is GPL-3.0 (see
 # THIRD_PARTY_NOTICES.md); the remaining Qt modules are not used by the application.
@@ -24,7 +40,7 @@ a = Analysis(
     pathex=[],
     hiddenimports=hidden,
     excludes=excludes,
-    datas=[("../THIRD_PARTY_NOTICES.md", "."), ("../LICENSE", ".")] + gis_data,
+    datas=[("../THIRD_PARTY_NOTICES.md", "."), ("../LICENSE", ".")] + gis_data + metadata,
     noarchive=False,
 )
 pyz = PYZ(a.pure)
