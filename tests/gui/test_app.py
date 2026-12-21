@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 from PySide6.QtCore import Qt
 
-from helpers import spec_for
+from helpers import close_main_window, spec_for
 from sparsehydro_viewer.core.data import DatasetSpec, Period
 from sparsehydro_viewer.core.objectives import ObjectiveSpec
 from sparsehydro_viewer.core.project import Project
@@ -23,10 +23,7 @@ def window(qtbot):
     win = MainWindow()  # not registered with qtbot: it would close() before this teardown and prompt to save
     win.show()
     yield win
-    win.ctx.session.set_dirty(False)
-    win.ctx.calibration.shutdown()
-    win.close()
-    win.deleteLater()
+    close_main_window(win)
 
 
 def _load(win, qtbot, frame, sample_csv, period: Period | None = None) -> None:

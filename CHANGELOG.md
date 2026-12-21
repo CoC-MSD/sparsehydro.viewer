@@ -8,6 +8,11 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- Releases: publishing a GitHub release tests the package against sparsehydro from PyPI, attaches the Windows
+  installer, a portable zip, the wheel, the sdist and their checksums to the release, and publishes to PyPI
+  through trusted publishing after a maintainer approves (`RELEASING.md`). CI also installs the built wheel in a
+  clean environment and runs `--self-test` on every pull request, and builds the Windows application on pull
+  requests that change the packaging.
 - The working model is an entry on every view, named "Working model: <name>" and redrawn with every slider
   move on the page in view (other pages catch up when shown): a dashed, legend-toggleable hydrograph on
   Explore, Compare, Events and Assess; a star on the Pareto plots of Explore, Compare and Calibrate; a line
@@ -210,5 +215,9 @@ All notable changes are documented here. The format follows
 
 ### Fixed
 
+- CI: test jobs could hang in the GUI tests until GitHub cancelled them after six hours, with no report.
+  A dialog that nobody can answer offscreen now fails the test that opened it instead of waiting, test windows
+  close without asking to save, a test stuck for 5 minutes prints every thread's stack, and every job has a
+  time limit.
 - Compare: the chosen-solutions chart was squeezed to a few pixels on ordinary screens (it looked empty) and
   stayed empty until the runs were scored; it now has a minimum height and the largest share of the page.

@@ -7,7 +7,7 @@ import threading
 import pytest
 from PySide6.QtWidgets import QProgressBar
 
-from helpers import spec_for
+from helpers import close_main_window, spec_for
 from sparsehydro_viewer.core.data import DatasetSpec, Period
 from sparsehydro_viewer.core.solvers import SolverSpec
 
@@ -23,10 +23,7 @@ def window(qtbot):
     win = MainWindow()
     win.show()
     yield win
-    win.ctx.session.set_dirty(False)
-    win.ctx.calibration.shutdown()
-    win.close()
-    win.deleteLater()
+    close_main_window(win)
 
 
 def _load(win, qtbot, frame, csv) -> None:

@@ -26,11 +26,7 @@ Windows users without Python can use the installer attached to each
 [GitHub release](https://github.com/CoC-MSD/sparsehydro.viewer/releases); it can also associate `.shproj` project
 files with the application.
 
-The viewer needs sparsehydro 1.0.0b1 or later. Until it is published on PyPI, install it first from source:
-
-```bash
-pip install "sparsehydro @ git+https://github.com/CoC-MSD/SparseHydro@v1.0.0b1"
-```
+pip installs [sparsehydro](https://pypi.org/p/sparsehydro), the modelling library, from PyPI with it.
 
 To check an installation (models, calibration in worker processes, the project file and the main window):
 

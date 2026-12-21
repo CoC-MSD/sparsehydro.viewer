@@ -17,3 +17,17 @@ def spec_for(kind: str, options: dict[str, Any] | None = None,
     spec = ModelSpec.from_dict({"kind": kind, "options": options or {}, "label": label})
     spec.parameters = dict(parameters or {})
     return spec
+
+
+def close_main_window(win: Any) -> None:
+    """Close a test's main window without a "Save changes?" prompt.
+
+    Calibrations are stopped and background jobs finished before the project is marked unchanged: stopping a
+    run updates the project and marks it changed again, so clearing the flag first left the window asking to
+    save on close, a question nobody answers in an offscreen run.
+    """
+    win.ctx.calibration.shutdown()
+    win.ctx.jobs.wait(20000)
+    win.ctx.session.set_dirty(False)
+    win.close()
+    win.deleteLater()

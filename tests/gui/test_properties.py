@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QAbstractItemModelTester
 from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QStyleOptionViewItem
 
+from helpers import close_main_window
 from sparsehydro_viewer.core.options import OptionSpec
 from sparsehydro_viewer.core.store import ProjectStore
 from sparsehydro_viewer.widgets.properties import (
@@ -140,10 +141,7 @@ def window(qtbot):
     win = MainWindow()
     win.show()
     yield win
-    win.ctx.session.set_dirty(False)
-    win.ctx.calibration.shutdown()
-    win.close()
-    win.deleteLater()
+    close_main_window(win)
 
 
 def test_site_properties_on_data_page_save_and_reopen(window, qtbot, sample_frame, sample_csv, tmp_path) -> None:

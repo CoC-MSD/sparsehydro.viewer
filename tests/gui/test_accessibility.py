@@ -6,6 +6,7 @@ import pytest
 from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from helpers import close_main_window
 from sparsehydro_viewer import theme
 from sparsehydro_viewer.views.accessibility import interactive_controls, needs_tooltip
 
@@ -19,9 +20,7 @@ def window(qtbot):
     win = MainWindow()
     win.show()
     yield win
-    win.ctx.session.set_dirty(False)
-    win.ctx.calibration.shutdown()
-    win.close()
+    close_main_window(win)
     theme.apply(QApplication.instance(), theme.LIGHT)
 
 

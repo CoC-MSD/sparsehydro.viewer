@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from PySide6.QtWidgets import QMessageBox
 
+from helpers import close_main_window
 from sparsehydro_viewer.core.data import DatasetSpec
 
 
@@ -24,10 +25,7 @@ def window(qtbot, short_frame):
     s.add_dataset(DatasetSpec("B"), short_frame.assign(rain=short_frame["rain"] * 2.0, temperature_c=12.5))
     s.add_dataset(DatasetSpec("A"), short_frame)  # current
     yield win
-    s.set_dirty(False)
-    win.ctx.calibration.shutdown()
-    win.close()
-    win.deleteLater()
+    close_main_window(win)
 
 
 def _page(win, title):
