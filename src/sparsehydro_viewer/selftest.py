@@ -9,6 +9,11 @@ to a file; the exit code is 0 when every required check passes.
 Optional components (e.g. the Platypus optimizers, which the default
 installer leaves out for licensing reasons) are reported as unavailable
 without failing the test.
+
+The report is rewritten before every check and says which check is running
+until the last one is done, so a process that dies still leaves a report that
+names where. A native crash also writes every thread's Python stack to
+``REPORT.crash.txt`` next to it.
 """
 
 from __future__ import annotations
@@ -39,11 +44,25 @@ def synthetic_frame(days: int = 6, step_min: int = 15) -> Any:
 
 
 class _Report:
-    def __init__(self) -> None:
+    """Check results, rewritten to *path* (when given) before every check and by :func:`run_self_test` at the end.
+
+    :param path: Report file, or ``None`` to keep the results in memory only.
+    :type path: str | pathlib.Path | None
+    """
+
+    def __init__(self, path: str | Path | None = None) -> None:
         self.lines: list[str] = []
         self.failed = 0
+        self.path = Path(path) if path is not None else None
+
+    def write(self, verdict: str) -> None:
+        """Write the verdict line and every result so far to the report file."""
+        if self.path is not None:
+            self.path.write_text("\n".join([f"sparsehydro-viewer self-test: {verdict}", *self.lines, ""]),
+                                 encoding="utf-8")
 
     def check(self, name: str, fn: Callable[[], str], *, optional: bool = False) -> None:
+        self.write(f"INCOMPLETE, stopped in: {name}")
         t0 = time.perf_counter()
         try:
             detail = fn()
@@ -247,10 +266,39 @@ def _main_window() -> str:
 
 
 def run_self_test(report: str | Path) -> int:
-    """Run every check, write the report to *report* and return the exit code."""
+    """Run every check, write the report to *report* and return the exit code.
+
+    :param report: Path of the plain-text report.
+    :type report: str | pathlib.Path
+    :returns: 0 when every required check passed, else 1.
+    :rtype: int
+    """
+    import faulthandler
+
+    path = Path(report)
+    r = _Report(path)
+    crash = path.with_name(path.name + ".crash.txt")
+    own_faulthandler = not faulthandler.is_enabled()  # a windowed build has no stderr; pytest has its own
+    with open(crash, "w", encoding="utf-8") as crash_log:
+        if own_faulthandler:
+            faulthandler.enable(crash_log, all_threads=True)
+        try:
+            _run_checks(r)
+        except BaseException:  # noqa: BLE001 - whatever escapes a check is reported, not lost with the report
+            r.failed += 1
+            r.lines.append(f"[{'FAIL':>11}] self-test aborted: {traceback.format_exc()}".rstrip())
+        finally:
+            if own_faulthandler:
+                faulthandler.disable()
+    if crash.stat().st_size == 0:
+        crash.unlink()
+    r.write("PASSED" if not r.failed else f"FAILED ({r.failed} checks)")
+    return 1 if r.failed else 0
+
+
+def _run_checks(r: _Report) -> None:
     import tempfile
 
-    r = _Report()
     r.check("versions", _versions)
     r.check("extensions", _extensions)
     frame = synthetic_frame()
@@ -270,10 +318,6 @@ def run_self_test(report: str | Path) -> int:
         r.check("project file", lambda: _project_roundtrip(frame, Path(tmp)))
         r.check("GIS import", lambda: _gis(Path(tmp)), optional=True)
     r.check("main window", _main_window)
-    verdict = "PASSED" if not r.failed else f"FAILED ({r.failed} checks)"
-    text = "\n".join([f"sparsehydro-viewer self-test: {verdict}", *r.lines, ""])
-    Path(report).write_text(text, encoding="utf-8")
-    return 1 if r.failed else 0
 
 
 __all__ = ["run_self_test", "synthetic_frame"]

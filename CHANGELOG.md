@@ -13,6 +13,9 @@ All notable changes are documented here. The format follows
   through trusted publishing after a maintainer approves (`RELEASING.md`). CI also installs the built wheel in a
   clean environment and runs `--self-test` on every pull request, and builds the Windows application on pull
   requests that change the packaging.
+- Self-test: the report is written before every check and names the one running, so a process that dies
+  still leaves a report that says where; a native crash also writes every thread's Python stack to
+  `REPORT.crash.txt`. The Windows build's CI step prints the exit code and both files.
 - The working model is an entry on every view, named "Working model: <name>" and redrawn with every slider
   move on the page in view (other pages catch up when shown): a dashed, legend-toggleable hydrograph on
   Explore, Compare, Events and Assess; a star on the Pareto plots of Explore, Compare and Calibrate; a line
