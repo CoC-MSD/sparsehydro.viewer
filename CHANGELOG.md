@@ -223,6 +223,10 @@ All notable changes are documented here. The format follows
 - The application could freeze or crash when Python's garbage collector happened to run on a background
   thread (a simulation job, the live evaluator) and freed Qt objects there, which Qt does not allow. Garbage
   collection now runs on the GUI thread only (`services/gui_gc.py`).
+- Windows application: it stopped at start-up. Its icons (`sparsehydro_viewer/resources`) were not bundled, so
+  the main window could not be built, and Qt then ended the process without a message (a half-built window's
+  live-evaluation thread was still running). The spec now bundles the package's data files, and the self-test
+  records a failed check before anything it leaves behind can end the process.
 - Windows application: the pymoo NSGA-II solver, the only multi-objective optimizer the installer ships, was
   missing from the frozen build. moocore (pymoo's hypervolume) reads its own package metadata at import, which
   PyInstaller did not bundle, and sparsehydro took the failed import for "pymoo not installed"; the spec now

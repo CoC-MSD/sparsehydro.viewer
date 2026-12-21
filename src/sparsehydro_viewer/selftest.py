@@ -84,18 +84,24 @@ class _Report:
     def check(self, name: str, fn: Callable[[], str], *, optional: bool = False) -> None:
         self.write(f"INCOMPLETE, stopped in: {name}")
         t0 = time.perf_counter()
+        # A failure is recorded and written inside the except clause: releasing the exception frees what the
+        # check had built, and a half-built main window with running threads then ends the process at once.
         try:
             detail = fn()
-            status = "ok"
         except ModuleNotFoundError as exc:
             if optional or exc.name in OPTIONAL_SOLVER_MODULES:
-                status, detail = "unavailable", f"optional module {exc.name!r} not installed"
+                self._add(name, "unavailable", f"optional module {exc.name!r} not installed", t0)
             else:
-                status, detail = "FAIL", traceback.format_exc()
+                self._add(name, "FAIL", traceback.format_exc(), t0)
         except Exception:  # noqa: BLE001 - every failure is reported, none stops the test
-            status, detail = "FAIL", traceback.format_exc()
+            self._add(name, "FAIL", traceback.format_exc(), t0)
+        else:
+            self._add(name, "ok", detail, t0)
+
+    def _add(self, name: str, status: str, detail: str, t0: float) -> None:
         self.failed += status == "FAIL"
         self.lines.append(f"[{status:>11}] {name} ({time.perf_counter() - t0:.2f} s): {detail}".rstrip())
+        self.write()
 
 
 def _versions() -> str:

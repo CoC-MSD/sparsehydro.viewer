@@ -8,6 +8,9 @@ hidden = collect_submodules("sparsehydro_viewer") + collect_submodules("sparsehy
     "pymoo.operators.crossover.sbx",
     "pymoo.operators.mutation.pm",
 ] + collect_submodules("pyogrio")
+# The application's icons (sparsehydro_viewer/resources) are package data, which PyInstaller bundles only when
+# asked: without them the main window cannot be built and the program stops at start-up.
+app_data = collect_data_files("sparsehydro_viewer")
 # GIS import (gis extra): GDAL's and PROJ's data files travel with their wheels.
 gis_data = collect_data_files("pyogrio") + collect_data_files("pyproj")
 
@@ -40,7 +43,7 @@ a = Analysis(
     pathex=[],
     hiddenimports=hidden,
     excludes=excludes,
-    datas=[("../THIRD_PARTY_NOTICES.md", "."), ("../LICENSE", ".")] + gis_data + metadata,
+    datas=[("../THIRD_PARTY_NOTICES.md", "."), ("../LICENSE", ".")] + app_data + gis_data + metadata,
     noarchive=False,
 )
 pyz = PYZ(a.pure)
