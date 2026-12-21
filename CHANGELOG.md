@@ -215,9 +215,12 @@ All notable changes are documented here. The format follows
 
 ### Fixed
 
-- CI: test jobs could hang in the GUI tests until GitHub cancelled them after six hours, with no report.
-  A dialog that nobody can answer offscreen now fails the test that opened it instead of waiting, test windows
-  close without asking to save, a test stuck for 5 minutes prints every thread's stack, and every job has a
-  time limit.
+- The application could freeze or crash when Python's garbage collector happened to run on a background
+  thread (a simulation job, the live evaluator) and freed Qt objects there, which Qt does not allow. Garbage
+  collection now runs on the GUI thread only (`services/gui_gc.py`).
+- CI: the same freeze hung the GUI tests until GitHub cancelled them after six hours, with no report. Besides
+  the fix above, a dialog that nobody can answer offscreen now fails the test that opened it instead of
+  waiting, test windows close without asking to save, a test stuck for 5 minutes prints every thread's stack,
+  and every job has a time limit.
 - Compare: the chosen-solutions chart was squeezed to a few pixels on ordinary screens (it looked empty) and
   stayed empty until the runs were scored; it now has a minimum height and the largest share of the page.

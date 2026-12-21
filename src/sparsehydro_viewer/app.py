@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication
 
 from . import APP_NAME, ORG_NAME, __version__, theme
 from .platform import APP_USER_MODEL_ID  # noqa: E402
+from .services.gui_gc import install_gui_thread_gc
 
 
 def _windows_taskbar_identity() -> None:
@@ -48,6 +49,8 @@ def create_app(argv: list[str] | None = None) -> QApplication:
     if created:
         _windows_taskbar_identity()
     app = QApplication.instance() or QApplication(argv if argv is not None else sys.argv[:1])
+    # Background threads must never free Qt objects: collect reference cycles on this thread only.
+    install_gui_thread_gc(app)
     if app.windowIcon().isNull():
         from .resources import app_icon
 

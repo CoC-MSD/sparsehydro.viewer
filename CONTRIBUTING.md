@@ -31,6 +31,9 @@ answer a dialog, so:
 - Fixtures close their main window with `helpers.close_main_window`, which stops calibrations and
   background jobs before marking the project unchanged, so closing never asks to save.
 - A test stuck for 5 minutes prints every thread's stack, and the run stops after 10 (`pyproject.toml`).
+- Garbage collection runs on the GUI thread only, in the tests as in the application
+  (`services/gui_gc.py`, installed by `create_app` and by `tests/gui/conftest.py`). Background threads must
+  never free Qt objects; don't turn automatic collection back on.
 
 ## Architecture rules
 

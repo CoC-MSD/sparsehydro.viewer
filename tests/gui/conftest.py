@@ -20,6 +20,21 @@ _DIALOGS: dict[type, dict[str, Any]] = {
 }
 
 
+@pytest.fixture(scope="session", autouse=True)
+def gui_thread_gc(qapp):
+    """Collect reference cycles on the GUI thread only, as the application does (``services/gui_gc.py``).
+
+    Without it, a background thread (a job, the live evaluator) that happens to trigger a collection frees
+    Qt objects left in cycles by earlier tests, outside the GUI thread: the run crashes, or deadlocks when
+    the GUI thread is deleting Qt objects at the same moment.
+    """
+    from sparsehydro_viewer.services.gui_gc import install_gui_thread_gc
+
+    collector = install_gui_thread_gc(qapp)
+    yield collector
+    collector.stop()
+
+
 @pytest.fixture(autouse=True)
 def isolated_settings(tmp_path, qapp):
     """Keep QSettings (recent files, window state, theme) out of the user's real settings."""
