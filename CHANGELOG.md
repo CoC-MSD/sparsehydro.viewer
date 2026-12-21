@@ -12,7 +12,8 @@ All notable changes are documented here. The format follows
   installer, a portable zip, the wheel, the sdist and their checksums to the release, and publishes to PyPI
   through trusted publishing after a maintainer approves (`RELEASING.md`). CI also installs the built wheel in a
   clean environment and runs `--self-test` on every pull request, and builds the Windows application on pull
-  requests that change the packaging.
+  requests that change the packaging. A test of a feature waiting for a sparsehydro change skips on `dev`,
+  naming the change, and fails in the release tests, which use sparsehydro from PyPI.
 - Self-test: the report is written before every check and names the one running, so a process that dies
   still leaves a report that says where. Qt's messages are added as they arrive (a Qt fatal error ends the
   process at once), and a native crash writes every thread's Python stack to `REPORT.crash.txt`. The Windows

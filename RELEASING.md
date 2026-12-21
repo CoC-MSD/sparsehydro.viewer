@@ -75,7 +75,9 @@ The version comes from the tag (hatch-vcs): there is no version number to edit. 
 1. **sparsehydro first, if needed.** A release can only depend on sparsehydro versions that are on PyPI. When
    the viewer uses a library change that is only on sparsehydro's `dev`, release sparsehydro first, then raise
    the lower bound in `pyproject.toml` (for example `"sparsehydro>=1.0.0b2"`). The release workflow tests
-   against PyPI, so it fails until that is done.
+   against PyPI, so it fails until that is done. On `dev`, a test of such a feature skips while sparsehydro's
+   `dev` lacks it (`pytest -rs` names the sparsehydro change); against PyPI the same test fails instead
+   (`REQUIRE_SPARSEHYDRO_FEATURES`), so a release cannot go out without it.
 2. **Changelog.** In `CHANGELOG.md`, rename `## [Unreleased]` to `## [<version>] - <YYYY-MM-DD>` and add a
    fresh, empty `## [Unreleased]` above it.
 3. **Merge `dev` into `main`** through a pull request, with CI green.
@@ -99,6 +101,7 @@ The version comes from the tag (hatch-vcs): there is no version number to edit. 
   dependency given as a git URL (PyPI refuses those). Fix it, delete the GitHub release and its tag, and
   publish again.
 - **Tests fail only in the release** and pass on `dev`: the viewer needs an unreleased sparsehydro (step 1).
+  A failure that says "sparsehydro ... does not ..." names the sparsehydro change it is waiting for.
 - **The PyPI step fails** after the files were attached: fix the cause and *Re-run failed jobs*. A version
   that reached PyPI can never be uploaded again, even after deletion: if a broken release reached PyPI, yank
   it there and release the next version.

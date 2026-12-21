@@ -31,6 +31,9 @@ answer a dialog, so:
 - Fixtures close their main window with `helpers.close_main_window`, which stops calibrations and
   background jobs before marking the project unchanged, so closing never asks to save.
 - A test stuck for 5 minutes prints every thread's stack, and the run stops after 10 (`pyproject.toml`).
+- A test of a viewer feature that needs a sparsehydro change not yet on sparsehydro's `dev` calls
+  `helpers.needs_sparsehydro(...)`, checking sparsehydro's own output (not the viewer's, which would hide a
+  viewer bug). It skips until the change lands and fails in release tests, which use sparsehydro from PyPI.
 - Garbage collection runs on the GUI thread only, in the tests as in the application
   (`services/gui_gc.py`, installed by `create_app` and by `tests/gui/conftest.py`). Background threads must
   never free Qt objects; don't turn automatic collection back on.

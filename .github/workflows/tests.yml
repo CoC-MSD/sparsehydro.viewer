@@ -35,6 +35,9 @@ concurrency:
 env:
   # push and pull_request runs have no inputs
   SPARSEHYDRO: ${{ inputs.sparsehydro || 'dev' }}
+  # Against released sparsehydro (the release workflow) every feature the viewer uses must be there: a test that
+  # would skip for an old sparsehydro fails instead (tests/helpers.py, needs_sparsehydro).
+  REQUIRE_SPARSEHYDRO_FEATURES: ${{ (inputs.sparsehydro || 'dev') == 'pypi' && '1' || '' }}
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
 
 jobs:
@@ -90,7 +93,7 @@ jobs:
         run: python -c "from sparsehydro_viewer.core import versions; print(versions())"
       - name: Test
         # timeouts and stack dumps for stuck tests are set in pyproject.toml
-        run: pytest --cov=sparsehydro_viewer --cov-report=xml
+        run: pytest -rs --cov=sparsehydro_viewer --cov-report=xml
 
   package:
     name: Wheel installs and runs

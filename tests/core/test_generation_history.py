@@ -7,7 +7,7 @@ import io
 import numpy as np
 import pytest
 
-from helpers import spec_for
+from helpers import needs_sparsehydro, spec_for
 from sparsehydro_viewer.core import runs as runs_mod
 from sparsehydro_viewer.core.calibration import CalibrationPayload, run_calibration
 from sparsehydro_viewer.core.data import Period
@@ -79,7 +79,17 @@ def test_long_histories_are_thinned_on_save_keeping_first_and_last(monkeypatch) 
 
 
 @pytest.mark.slow
-def test_a_calibration_reports_parameter_sets_that_reproduce_their_objectives(short_frame) -> None:
+def test_a_calibration_reports_parameter_sets_that_reproduce_their_objectives(short_frame, monkeypatch) -> None:
+    # what sparsehydro itself sends, before the viewer's callback: tells an old sparsehydro from a viewer bug
+    raw: list[dict] = []
+    build = SOLVERS.build
+
+    def recording_build(spec, callback=None):
+        if callback is None:
+            return build(spec, None)
+        return build(spec, lambda info: (raw.append(dict(info)), callback(info))[1])
+
+    monkeypatch.setattr(SOLVERS, "build", recording_build)
     solver = SOLVERS.default()
     options = ({"n_evaluations": 120, "record_frequency": 1} if solver.name.startswith("platypus")
                else {"pop_size": 12, "n_gen": 4})
@@ -95,6 +105,9 @@ def test_a_calibration_reports_parameter_sets_that_reproduce_their_objectives(sh
                                              SolverSpec(solver.name, options).to_dict(), short_frame, {}), emit)
     for k in ("param_names", "objective_names", "minimize_flags", "pareto_X", "pareto_F", "fixed_values"):
         setattr(run, k, out[k])
+    assert raw, "the solver sent no progress reports"
+    needs_sparsehydro(all(r.get("pareto_X") is not None for r in raw),
+                      "send the front's parameter sets (pareto_X) in progress reports", "CoC-MSD/sparsehydro#9")
     assert len(run.history) >= 2 and all(x is not None for x in run.history_params)
     g = 0
     assert run.history_X(g).shape == (len(run.history[g][2]), len(run.param_names))
