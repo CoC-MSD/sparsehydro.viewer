@@ -70,17 +70,29 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         shell: pwsh
         run: |
-          $p = Start-Process dist\sparsehydro-viewer\sparsehydro-viewer.exe -ArgumentList '--self-test','selftest.txt' -Wait -PassThru
+          $exe = 'dist\sparsehydro-viewer\sparsehydro-viewer.exe'
+          $p = Start-Process $exe -ArgumentList '--self-test','selftest.txt' -Wait -PassThru
           "exit code: $($p.ExitCode)"
           $ok = $p.ExitCode -eq 0
           if (Test-Path selftest.txt) { Get-Content selftest.txt }
           else { "::error::the frozen build wrote no self-test report"; $ok = $false }
           if (Test-Path selftest.txt.crash.txt) {
-            "::error::the frozen build crashed; Python stacks at the fault:"
-            Get-Content selftest.txt.crash.txt
             $ok = $false
+            if ((Get-Item selftest.txt.crash.txt).Length -gt 0) {
+              "::error::the frozen build crashed; Python stacks at the fault:"
+              Get-Content selftest.txt.crash.txt
+            } else {
+              "::error::the frozen build stopped without a Python fault (a Qt fatal error ends it this way; see the Qt messages)"
+            }
           }
-          if (-not $ok) { exit 1 }
+          if (-not $ok) {
+            "--- once more with QT_DEBUG_PLUGINS=1, for how Qt loads its plugins ---"
+            $env:QT_DEBUG_PLUGINS = '1'
+            $q = Start-Process $exe -ArgumentList '--self-test','selftest-qt-debug.txt' -Wait -PassThru
+            "exit code: $($q.ExitCode)"
+            if (Test-Path selftest-qt-debug.txt) { Get-Content selftest-qt-debug.txt | Select-Object -Last 150 }
+            exit 1
+          }
       - name: Installer
         shell: pwsh
         env:
@@ -102,5 +114,5 @@ jobs:
         if: always()
         with:
           name: windows-app-self-test
-          path: selftest.txt*
+          path: selftest*.txt*
           if-no-files-found: ignore

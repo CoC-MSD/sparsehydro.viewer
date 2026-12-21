@@ -14,8 +14,10 @@ All notable changes are documented here. The format follows
   clean environment and runs `--self-test` on every pull request, and builds the Windows application on pull
   requests that change the packaging.
 - Self-test: the report is written before every check and names the one running, so a process that dies
-  still leaves a report that says where; a native crash also writes every thread's Python stack to
-  `REPORT.crash.txt`. The Windows build's CI step prints the exit code and both files.
+  still leaves a report that says where. Qt's messages are added as they arrive (a Qt fatal error ends the
+  process at once), and a native crash writes every thread's Python stack to `REPORT.crash.txt`. The Windows
+  build's CI step prints the exit code and these files, and repeats a failed self-test with Qt's plugin
+  debugging on.
 - The working model is an entry on every view, named "Working model: <name>" and redrawn with every slider
   move on the page in view (other pages catch up when shown): a dashed, legend-toggleable hydrograph on
   Explore, Compare, Events and Assess; a star on the Pareto plots of Explore, Compare and Calibrate; a line
@@ -221,6 +223,10 @@ All notable changes are documented here. The format follows
 - The application could freeze or crash when Python's garbage collector happened to run on a background
   thread (a simulation job, the live evaluator) and freed Qt objects there, which Qt does not allow. Garbage
   collection now runs on the GUI thread only (`services/gui_gc.py`).
+- Windows application: the pymoo NSGA-II solver, the only multi-objective optimizer the installer ships, was
+  missing from the frozen build. moocore (pymoo's hypervolume) reads its own package metadata at import, which
+  PyInstaller did not bundle, and sparsehydro took the failed import for "pymoo not installed"; the spec now
+  bundles it.
 - CI: the same freeze hung the GUI tests until GitHub cancelled them after six hours, with no report. Besides
   the fix above, a dialog that nobody can answer offscreen now fails the test that opened it instead of
   waiting, test windows close without asking to save, a test stuck for 5 minutes prints every thread's stack,

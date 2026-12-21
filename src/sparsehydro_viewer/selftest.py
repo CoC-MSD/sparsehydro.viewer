@@ -12,12 +12,14 @@ without failing the test.
 
 The report is rewritten before every check and says which check is running
 until the last one is done, so a process that dies still leaves a report that
-names where. A native crash also writes every thread's Python stack to
-``REPORT.crash.txt`` next to it.
+names where. Qt's own messages are added as they arrive, so a Qt fatal error
+(which ends the process at once) is still in the report; a native crash also
+writes every thread's Python stack to ``REPORT.crash.txt`` next to it.
 """
 
 from __future__ import annotations
 
+import threading
 import time
 import traceback
 from collections.abc import Callable
@@ -52,14 +54,32 @@ class _Report:
 
     def __init__(self, path: str | Path | None = None) -> None:
         self.lines: list[str] = []
+        self.qt_messages: list[str] = []
         self.failed = 0
         self.path = Path(path) if path is not None else None
+        self.verdict = "INCOMPLETE"
+        self._lock = threading.Lock()
 
-    def write(self, verdict: str) -> None:
-        """Write the verdict line and every result so far to the report file."""
-        if self.path is not None:
-            self.path.write_text("\n".join([f"sparsehydro-viewer self-test: {verdict}", *self.lines, ""]),
-                                 encoding="utf-8")
+    def write(self, verdict: str | None = None) -> None:
+        """Write the verdict line, every result so far and Qt's messages to the report file.
+
+        :param verdict: New verdict, or ``None`` to keep the current one.
+        :type verdict: str | None
+        """
+        with self._lock:
+            if verdict is not None:
+                self.verdict = verdict
+            if self.path is None:
+                return
+            qt = ["", "Qt messages:", *self.qt_messages] if self.qt_messages else []
+            text = "\n".join([f"sparsehydro-viewer self-test: {self.verdict}", *self.lines, *qt, ""])
+            self.path.write_text(text, encoding="utf-8")
+
+    def qt_message(self, mode: Any, context: Any, message: str) -> None:
+        """Qt message handler: record the message and rewrite the report at once (a fatal one ends the process)."""
+        kind = getattr(mode, "name", str(mode)).removeprefix("Qt").removesuffix("Msg").lower()
+        self.qt_messages.append(f"  {kind}: {message}")
+        self.write()
 
     def check(self, name: str, fn: Callable[[], str], *, optional: bool = False) -> None:
         self.write(f"INCOMPLETE, stopped in: {name}")
@@ -282,18 +302,29 @@ def run_self_test(report: str | Path) -> int:
     with open(crash, "w", encoding="utf-8") as crash_log:
         if own_faulthandler:
             faulthandler.enable(crash_log, all_threads=True)
+        previous_qt_handler = _install_qt_handler(r.qt_message)
         try:
             _run_checks(r)
         except BaseException:  # noqa: BLE001 - whatever escapes a check is reported, not lost with the report
             r.failed += 1
             r.lines.append(f"[{'FAIL':>11}] self-test aborted: {traceback.format_exc()}".rstrip())
         finally:
+            _install_qt_handler(previous_qt_handler)
             if own_faulthandler:
                 faulthandler.disable()
     if crash.stat().st_size == 0:
         crash.unlink()
     r.write("PASSED" if not r.failed else f"FAILED ({r.failed} checks)")
     return 1 if r.failed else 0
+
+
+def _install_qt_handler(handler: Callable[..., None] | None) -> Callable[..., None] | None:
+    """Install a Qt message handler (``None`` restores Qt's default) and return the previous one."""
+    try:
+        from PySide6.QtCore import qInstallMessageHandler
+    except ImportError:  # reported by the checks that need Qt
+        return None
+    return qInstallMessageHandler(handler)
 
 
 def _run_checks(r: _Report) -> None:

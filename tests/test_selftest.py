@@ -53,3 +53,19 @@ def test_an_error_outside_the_checks_still_writes_a_report(tmp_path, monkeypatch
     assert text.startswith("sparsehydro-viewer self-test: FAILED")
     assert "self-test aborted" in text and "ZeroDivisionError" in text
     assert not (tmp_path / "report.txt.crash.txt").exists()  # no native crash, no crash file
+
+
+def test_qt_messages_reach_the_report_as_they_arrive(tmp_path) -> None:
+    from PySide6.QtCore import qWarning
+
+    from sparsehydro_viewer import selftest
+
+    path = tmp_path / "report.txt"
+    r = selftest._Report(path)
+    previous = selftest._install_qt_handler(r.qt_message)
+    try:
+        qWarning("platform plugin not found")  # a fatal one would end the process right after the handler
+    finally:
+        selftest._install_qt_handler(previous)
+    text = path.read_text(encoding="utf-8")
+    assert "Qt messages:\n  warning: platform plugin not found" in text
