@@ -32,6 +32,7 @@ sparsehydro_viewer/
     jobs.py               JobManager: thread pool, progress, cancellation
     calibration.py        CalibrationService: one spawned process per run, queue, cancel/terminate
     live.py               LiveEvaluationService: worker thread, latest-request-wins
+    gui_gc.py             GuiThreadGarbageCollector: reference cycles collected on the GUI thread only
   widgets/                plots and inputs (no sparsehydro imports)
     properties/           property editor after QPropertyModel
   views/                  pages, dialogs and main window (no sparsehydro imports)
@@ -113,6 +114,16 @@ whose renamed parameter still exists.
 
 A typical evaluation of a year of 5-minute data takes a few milliseconds; `tests/core/test_evaluation.py`
 asserts under 50 ms for three weeks.
+
+## Threads and garbage collection
+
+Python's cyclic garbage collector runs in whichever thread allocates when a generation fills up, and the
+cycles it frees often hold Qt objects (closed windows, cleared plot and tree items). A background thread
+freeing them crashes the process, or deadlocks it if the GUI thread is deleting Qt objects at the same moment:
+the background thread holds the GIL and waits for PySide's lock while the GUI thread holds the lock and waits
+for the GIL. `create_app` therefore installs `services.gui_gc.GuiThreadGarbageCollector`, which turns automatic
+collection off and collects on a GUI-thread timer every 0.5 s, with Python's own generation thresholds.
+Reference counting still frees everything outside cycles at once, in any thread.
 
 ## Components and internal states
 

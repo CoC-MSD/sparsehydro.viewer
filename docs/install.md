@@ -17,11 +17,7 @@ pip install "sparsehydro-viewer[gis]"
 sparsehydro-viewer                 # or: python -m sparsehydro_viewer [project.shproj]
 ```
 
-The viewer needs sparsehydro 1.0.0b1 or later; until it is on PyPI, install it first:
-
-```bash
-pip install "sparsehydro @ git+https://github.com/CoC-MSD/SparseHydro@v1.0.0b1"
-```
+pip installs [sparsehydro](https://pypi.org/p/sparsehydro), the modelling library, from PyPI with it.
 
 Optional extras:
 
@@ -39,7 +35,7 @@ A conda environment avoids mixing pip and conda Qt libraries on Windows:
 ```bash
 conda create -n sparsehydro-viewer -c conda-forge python=3.13 pyside6 pyqtgraph numpy pandas scipy pyogrio pyproj
 conda activate sparsehydro-viewer
-pip install "sparsehydro @ git+https://github.com/CoC-MSD/SparseHydro@v1.0.0b1"
+pip install sparsehydro
 pip install --no-deps sparsehydro-viewer
 ```
 
@@ -52,7 +48,7 @@ sparsehydro-viewer --self-test report.txt
 writes a report and exits with 0 when everything required works: every unit hydrograph, composed models and their
 traces, a small calibration in a separate worker process with each installed optimizer, a project file round trip,
 GIS import (when installed) and the main window. Optional parts that are not installed are reported as
-"unavailable". The release workflow runs the same check on the Windows build before making the installer.
+"unavailable". CI runs the same check on the installed wheel and on the frozen Windows build before making the installer.
 
 (licences)=
 ## Licences

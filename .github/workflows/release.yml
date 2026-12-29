@@ -1,86 +1,144 @@
 name: release
 
+# Publishing a GitHub release (tag vX.Y.Z on main) runs everything below: the test matrix against sparsehydro
+# from PyPI, the wheel and sdist with their release checks, and the Windows app. When all pass, the wheel,
+# sdist, installer, portable zip and checksums are attached to the release, and the wheel and sdist are
+# published to PyPI (after a maintainer approves the `pypi` environment). PyPI uses trusted publishing: no
+# tokens. See RELEASING.md for the one-time setup.
+#
+# Run it from the Actions tab (Run workflow) to rehearse a release: everything is built and tested, nothing
+# is published.
+
 on:
-  push:
-    tags: ["v*"]
-  workflow_dispatch: # build and self-test the installer without releasing (publish runs for tags only)
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      sparsehydro:
+        description: 'sparsehydro to test and build with: "pypi" (as a release does), or a branch, tag or commit'
+        type: string
+        default: pypi
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
 
 jobs:
+  tests:
+    name: Tests
+    uses: ./.github/workflows/tests.yml
+    with:
+      sparsehydro: ${{ inputs.sparsehydro || 'pypi' }}
+
   dist:
+    name: Wheel and sdist
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 0  # hatch-vcs takes the version from the tag; the branch check needs origin/main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install build
-      - run: python -m build
+      - name: Build
+        run: |
+          pip install build twine packaging
+          python -m build
+      - name: Check the tag, version, pre-release flag, changelog and dependencies
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          if [ "$EVENT" = "release" ]; then
+            python .github/scripts/check_release.py --dist dist --tag "$TAG" --prerelease "$PRERELEASE" --branch main
+          else
+            python .github/scripts/check_release.py --dist dist
+          fi
+      - name: Check the package metadata
+        run: twine check --strict dist/*
       - uses: actions/upload-artifact@v4
         with:
           name: dist
           path: dist/
+          if-no-files-found: error
 
-  windows-installer:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install
-        run: |
-          pip install "sparsehydro @ git+https://github.com/CoC-MSD/SparseHydro@v1.0.0b1" --no-deps
-          pip install numpy pandas scipy pyarrow pymoo requests requests-toolbelt
-          pip install -e ".[freeze,gis]"
-      - name: Application icon
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: python packaging/make_icon.py
-      - name: Freeze
-        run: pyinstaller packaging/sparsehydro-viewer.spec --noconfirm
-      - name: Self-test frozen build
-        # Windowed executable: no console, so the report goes to a file. Checks every unit hydrograph, composed
-        # models and traces, calibration in spawned worker processes, the project file and the main window.
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: |
-          $p = Start-Process dist\sparsehydro-viewer\sparsehydro-viewer.exe -ArgumentList '--self-test','selftest.txt' -Wait -PassThru
-          Get-Content selftest.txt
-          exit $p.ExitCode
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: frozen-self-test
-          path: selftest.txt
-      - name: Installer
-        run: |
-          $version = python -c "import sparsehydro_viewer; print(sparsehydro_viewer.__version__)"
-          choco install innosetup --no-progress -y
-          iscc /DAppVersion=$version packaging\installer.iss
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows-installer
-          path: packaging/Output/*.exe
+  windows-app:
+    name: Windows app
+    uses: ./.github/workflows/windows-app.yml
+    with:
+      sparsehydro: ${{ inputs.sparsehydro || 'pypi' }}
 
-  publish:
-    needs: [dist, windows-installer]
-    if: startsWith(github.ref, 'refs/tags/v')
+  assets:
+    name: Attach the files to the GitHub release
+    needs: [tests, dist, windows-app]
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
-    environment: pypi
+    timeout-minutes: 10
     permissions:
-      id-token: write   # PyPI trusted publishing
-      contents: write   # GitHub release assets
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: release/
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-app
+          path: release/
+      - name: Checksums
+        working-directory: release
+        run: sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" release/* --clobber --repo "$GITHUB_REPOSITORY"
+
+  testpypi:
+    name: Publish to TestPyPI
+    # Optional rehearsal: set the repository variable USE_TESTPYPI to "true" (RELEASING.md).
+    needs: [tests, dist, windows-app]
+    if: github.event_name == 'release' && vars.USE_TESTPYPI == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/sparsehydro-viewer
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: dist/
-      - uses: softprops/action-gh-release@v2
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
+
+  pypi:
+    name: Publish to PyPI
+    needs: [tests, dist, windows-app, testpypi]
+    # after TestPyPI succeeds, or when it is switched off (skipped)
+    if: github.event_name == 'release' && !failure() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/p/sparsehydro-viewer
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
         with:
-          files: |
-            dist/*
-            windows-installer/*.exe
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

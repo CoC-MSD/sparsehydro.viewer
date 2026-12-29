@@ -45,6 +45,7 @@ dev = [
     "sparsehydro-viewer[gis]",
     "pytest>=8",
     "pytest-qt>=4.4",
+    "pytest-timeout>=2.3",
     "pytest-cov>=5",
     "ruff>=0.6",
     "mypy>=1.10",
@@ -76,6 +77,12 @@ pythonpath = ["tests"]
 qt_api = "pyside6"
 markers = ["slow: runs a real optimizer or a subprocess"]
 filterwarnings = ["ignore::DeprecationWarning:pyqtgraph.*"]
+# A stuck test ends the run with a report instead of stalling it: faulthandler prints every thread's stack
+# after 5 minutes, which shows where it is stuck, and the thread method stops the run after 10 even inside
+# a Qt event loop, where the signal method never fires.
+timeout = 600
+timeout_method = "thread"
+faulthandler_timeout = 300
 
 [tool.ruff]
 line-length = 110
