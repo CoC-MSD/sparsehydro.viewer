@@ -585,9 +585,10 @@ class EventsPage(Page):
         self._zoomed = False
         self.fit_plot.clear_curves()
         self.fit_plot.set_data(t, d["rain"].to_numpy(), d["stormflow"].to_numpy(), "Observed storm flow")
-        sg_t = pd.to_datetime(pd.Series(a.savgol.datetime))
-        self.fit_plot.set_curve("savgol", epoch_seconds(sg_t), np.asarray(a.savgol.smoothed), color=th.muted,
-                                width=1.2, name="Smoothed (variable SavGol)")
+        sg = a.displayed_savgol  # detection's smoothing, or the wider one drawn for display only
+        sg_t = pd.to_datetime(pd.Series(sg.datetime))
+        self.fit_plot.set_curve("savgol", epoch_seconds(sg_t), np.asarray(sg.smoothed), color=th.muted,
+                                width=1.2, name=a.smoothing_label)
         i = 0
         for fit in a.fits:
             for mode in fit.config.modes:

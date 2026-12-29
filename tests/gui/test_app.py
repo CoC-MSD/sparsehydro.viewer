@@ -363,6 +363,7 @@ def test_events_page(window, qtbot, sample_frame, sample_csv) -> None:
     labels = [c.label for c in page.event_configs]
     assert {k for k in page.fit_plot._curves if k.startswith("fit:")} == {
         f"fit:{labels[0]}:per_event", f"fit:{labels[0]}:pooled", f"fit:{labels[1]}:pooled"}
+    assert page.fit_plot._curves["savgol"].name() == a.smoothing_label == "Smoothed (variable SavGol)"
     assert page.compare.rowCount() == n + 1 and page.compare.columnCount() == 4
     for tab in range(4):
         page.tabs.setCurrentIndex(tab)
