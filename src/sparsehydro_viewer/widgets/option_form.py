@@ -13,7 +13,11 @@ _INT_MAX = 2_000_000_000
 
 
 class OptionForm(QWidget):
-    """Editable form; :attr:`changed` fires on any edit."""
+    """Editable form; :attr:`changed` fires on any edit.
+
+    An option with :attr:`~sparsehydro_viewer.core.options.OptionSpec.enabled_by` is disabled, with its label,
+    while the check box it names is unticked.
+    """
 
     changed = Signal()
 
@@ -70,6 +74,7 @@ class OptionForm(QWidget):
             return d
         if s.kind == "bool":
             c = QCheckBox()
+            c.toggled.connect(self._sync_enabled)
             c.toggled.connect(self.changed)
             return c
         if s.kind == "choice":
@@ -99,6 +104,20 @@ class OptionForm(QWidget):
             elif isinstance(w, QLineEdit):
                 w.setText(str(v))
             w.blockSignals(False)
+        self._sync_enabled()
+
+    def _sync_enabled(self) -> None:
+        """Enable each dependent option (and its label) only while the check box it names is ticked."""
+        for s in self._specs:
+            if not s.enabled_by:
+                continue
+            switch = self._editors.get(s.enabled_by)
+            on = not isinstance(switch, QCheckBox) or switch.isChecked()
+            editor = self._editors[s.name]
+            editor.setEnabled(on)
+            label = self.layout_.labelForField(editor)
+            if label is not None:
+                label.setEnabled(on)
 
     def values(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
