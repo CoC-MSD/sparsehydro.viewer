@@ -77,6 +77,22 @@ def test_option_form_round_trip(qtbot) -> None:
     assert form.values() == {"n": 7, "x": 0.5, "flag": True, "kind": "b"}
 
 
+def test_option_form_disables_an_option_while_its_switch_is_off(qtbot) -> None:
+    form = OptionForm()
+    qtbot.addWidget(form)
+    specs = (OptionSpec("scale", "bool", False, label="Scale"),
+             OptionSpec("ratio", "float", 4.5, label="Ratio", enabled_by="scale"), OptionSpec("x", "float", 1.0))
+    form.set_specs(specs)
+    switch, ratio, x = (form._editors[n] for n in ("scale", "ratio", "x"))
+    assert not ratio.isEnabled() and not form.layout_.labelForField(ratio).isEnabled() and x.isEnabled()
+    assert form.values()["ratio"] == 4.5  # a disabled option keeps its value
+    with qtbot.waitSignal(form.changed):
+        switch.setChecked(True)
+    assert ratio.isEnabled() and form.layout_.labelForField(ratio).isEnabled()
+    form.set_values({"scale": False})  # loading values (signals blocked) updates it too
+    assert not ratio.isEnabled()
+
+
 def _pc(qtbot) -> ParallelCoordinates:
     pc = ParallelCoordinates()
     qtbot.addWidget(pc)

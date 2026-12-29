@@ -27,6 +27,8 @@ class OptionSpec:
     :ivar choices: Allowed values for ``kind == "choice"``.
     :ivar minimum: Lower limit for numeric kinds.
     :ivar maximum: Upper limit for numeric kinds.
+    :ivar enabled_by: Name of a ``bool`` option of the same form that this one depends on: the form disables
+        this option's editor while that one is off. Its value is kept and still returned.
     """
 
     name: str
@@ -37,6 +39,7 @@ class OptionSpec:
     choices: tuple[Any, ...] = field(default_factory=tuple)
     minimum: float | None = None
     maximum: float | None = None
+    enabled_by: str = ""
 
     @property
     def display_label(self) -> str:

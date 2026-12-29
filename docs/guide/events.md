@@ -42,6 +42,13 @@ model that fails does not lose the others.
 :class: screenshot
 ```
 
+The smoothed flow on the hydrograph is, by default, the curve event detection used: sparsehydro's variable
+Savitzky-Golay smoother with its default maximum window of 24 samples (2 h of 5-minute data). Tick **Scale smoothing
+to longest storm** to draw it with a wider maximum window instead, so long recessions read smoother. The window is
+the longest global event divided by **Storm / window ratio** (4.5 by default), never below 24 samples or above 601.
+The curve is then named "Smoothed for display (window up to N h)". This changes only the drawn curve: the detected
+events, the fits and their scores stay those of the default window.
+
 **Use as working model** sends the selected configuration to the Model page with its pooled values, or the selected
 event's values when it was fitted per event only.
 
